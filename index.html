@@ -991,6 +991,7 @@ async function loadData(){initTheme();
   linkOrphanedSales();
   recalcClientTotals(true);
   applyPendingOrders();
+  ajustarDevedoresPlanilha();
   await saveData();
   renderHome();
 }
@@ -1167,6 +1168,52 @@ function removeCartItem(idx){if(cartItems.length===1)return;cartItems.splice(idx
 function updateCartPreview(){const disc=parseFloat((document.getElementById('inp-disc')||{value:0}).value)||0;const tr=cartItems.reduce((s,i)=>s+i.price*(i.qty||1),0)-disc;const tc=cartItems.reduce((s,i)=>s+(i.cost+i.freight)*(i.qty||1),0);const pr=tr-tc;const mg=tr>0?Math.round((pr/tr)*100):0;const el=document.getElementById('cart-preview');if(el)el.innerHTML=`<span>Total: <strong style="color:var(--text)">${fmt(tr)}</strong></span><span>Custo: <strong style="color:var(--text)">${fmt(tc)}</strong></span><span style="color:${pr>=0?'var(--green)':'var(--red)'};font-weight:500">Lucro: ${fmt(pr)} (${mg}%)</span>`;}
 function buildCRMSelect(){const sel=document.getElementById('sel-crm-client');if(!sel)return;sel.innerHTML=`<option value="">— Selecionar —</option>`+DB.clients.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');sel.onchange=function(){if(this.value){const c=DB.clients.find(x=>x.id==this.value);if(c)document.getElementById('inp-client').value=c.name;}};}
 function registerSale(){const crmId=document.getElementById('sel-crm-client').value;let cn=document.getElementById('inp-client').value.trim();const pay=document.getElementById('sel-pay').value;const disc=parseFloat(document.getElementById('inp-disc').value)||0;const obs=document.getElementById('inp-obs').value.trim();if(!cn&&crmId){const c=DB.clients.find(x=>x.id==crmId);if(c)cn=c.name;}for(const i of cartItems){if((DB.stock[i.pid]||0)<(i.qty||1)){const p=getP(i.pid);alert('Estoque insuficiente: '+sh(p?p.n:'?',20));return;}}const total=cartItems.reduce((s,i)=>s+i.price*(i.qty||1),0)-disc;const items=cartItems.map(i=>({pid:i.pid,qty:i.qty||1,price:i.price,total:i.price*(i.qty||1),costUnit:i.cost,freightUnit:i.freight}));cartItems.forEach(i=>{DB.costs[i.pid]=i.cost;DB.freights[i.pid]=i.freight;DB.stock[i.pid]=Math.max(0,(DB.stock[i.pid]||0)-(i.qty||1));});const pending=pay==='A receber';const now=new Date().toISOString();DB.sales.push({id:Date.now(),items,client:cn||'—',clientId:crmId||null,total,discount:disc,pay,obs,pending,date:now});if(crmId&&!pending){const ci=DB.clients.findIndex(c=>c.id==crmId);if(ci>=0){DB.clients[ci].totalSpent=(DB.clients[ci].totalSpent||0)+total;DB.clients[ci].purchases=(DB.clients[ci].purchases||0)+1;DB.clients[ci].lastPurchase=now;if(DB.clients[ci].stage==='Lead'||DB.clients[ci].stage==='Interessado')DB.clients[ci].stage='Cliente ativo';}}scheduleSave();const p0=ALL[0];cartItems=[{pid:p0.id,qty:1,price:p0.p,cost:DB.costs[p0.id]||0,freight:DB.freights[p0.id]||0}];document.getElementById('inp-client').value='';document.getElementById('inp-disc').value='0';document.getElementById('inp-obs').value='';renderCart();renderSalesTable();alert('Venda registrada!'+(pending?' (A receber)':''));}
+// Ajuste único (13/12/2026): saldos dos devedores pela planilha "Devedores" (aba Resumo).
+// Só roda na base que tem o histórico completo; cliente cujo aberto mudou desde a exportação fica como está.
+function ajustarDevedoresPlanilha(){
+  const id='planilha_devedores_20261213';
+  if(DB.meta.appliedOrders.includes(id)||DB.sales.length<198)return false;
+  try{localStorage.setItem('cr_backup_pre_planilha',JSON.stringify(DB));}catch(e){}
+  const r2=n=>Math.round(n*100)/100;
+  const abertas=c=>DB.sales.filter(s=>s.pending&&s.client===c).sort((a,b)=>new Date(a.date)-new Date(b.date));
+  const bruto=c=>r2(abertas(c).reduce((a,s)=>a+s.total,0));
+  const nova=(client,date,total,pending)=>{
+    const base=DB.sales.find(s=>s.client===client);
+    DB.sales.push({id:Date.now()+Math.random(),date:date+'T12:00:00',client,clientId:base?base.clientId:null,discount:0,obs:'Ajuste pela planilha',pay:pending?'A receber':'Pix',pending,total,
+      items:[{pid:350,qty:1,price:total,total,costUnit:0,freightUnit:0}]});
+  };
+  const quitar=s=>{s.pending=false;s.pay='Pix';DB.meta.partialPayments=DB.meta.partialPayments.filter(p=>p.saleId!==s.id);};
+  // Divide a venda: o que foi pago fica nela, o saldo vira uma pendência separada
+  const dividir=(s,saldo,client)=>{
+    s.total=r2(s.total-saldo);
+    if(s.items&&s.items.length===1){s.items[0].total=s.total;s.items[0].price=r2(s.total/(s.items[0].qty||1));}
+    quitar(s);
+    nova(client,String(s.date).slice(0,10),saldo,true);
+  };
+  // A venda de R$359,40 lançada em Dona Natalia inclui a Janaina, que ainda deve R$179,70
+  const j=abertas('Dona Natalia').find(s=>Math.abs(s.total-359.40)<0.01);
+  if(j)dividir(j,179.70,'Janaina (dona natalia)');
+  // [cliente, aberto no dashboard na exportação, saldo na planilha, data para lançamento que falta]
+  [['Dona Natalia',169.80,109.80],['Vera (ary)',339.40,149.40],['Daia',179.70,45.40],['Leila',179.80,159.60],
+   ['Eloir',209.80,110.00],['Soeli',109.80,0],['Sônia',49.90,0],['Daiana',59.90,29.90],
+   ['Irene',199.60,299.40,'2026-12-11'],['Roseli',239.60,289.50,'2026-12-01'],['Katilhane',49.90,99.70,'2026-09-01'],
+   ['Fabio',0,299.40,'2026-12-01'],['Mariusa',0,49.90,'2026-11-03']].forEach(([c,antes,alvo,data])=>{
+    if(Math.abs(bruto(c)-antes)>0.01)return;
+    if(c==='Fabio')nova(c,data,149.70,false);
+    const atual=r2(abertas(c).reduce((a,s)=>a+s.total-getParcial(s.id),0));
+    if(alvo>atual){nova(c,data,r2(alvo-atual),true);return;}
+    let pagar=r2(atual-alvo);
+    abertas(c).forEach(s=>{
+      if(pagar<=0)return;
+      const saldo=r2(s.total-getParcial(s.id));
+      if(saldo<=pagar+0.001){quitar(s);pagar=r2(pagar-saldo);}
+      else{dividir(s,r2(saldo-pagar),c);pagar=0;}
+    });
+  });
+  DB.meta.appliedOrders.push(id);
+  recalcClientTotals(true);
+  return true;
+}
 function applyPendingOrders(){
   if(!DB.meta)DB.meta={};
   if(!DB.meta.appliedOrders)DB.meta.appliedOrders=[];
