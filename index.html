@@ -993,6 +993,7 @@ async function loadData(){initTheme();
   applyPendingOrders();
   ajustarDevedoresPlanilha();
   ajustarPatricia();
+  corrigirBaixas();
   await saveData();
   renderHome();
 }
@@ -1078,8 +1079,8 @@ function showMetricDetail(type){
     content=`<div style="margin-bottom:12px"><div style="font-size:11px;font-weight:500;color:var(--text3);text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px">Por categoria</div>${catRows}</div><div style="font-size:11px;font-weight:500;color:var(--text3);text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px">Últimas despesas</div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:left;font-size:10px;color:var(--text3);padding:5px 8px;font-weight:500">Data</th><th style="text-align:left;font-size:10px;color:var(--text3);padding:5px 8px;font-weight:500">Descrição</th><th style="text-align:left;font-size:10px;color:var(--text3);padding:5px 8px;font-weight:500">Categoria</th><th style="text-align:right;font-size:10px;color:var(--text3);padding:5px 8px;font-weight:500">Valor</th></tr></thead><tbody>${expRows}</tbody></table></div>`;
   } else if(type==='lucro'){
     title='📊 Lucro operacional';
-    const rev=paid.reduce((s,v)=>s+v.total,0);
-    const cst=paid.reduce((s,v)=>s+tcSale(v),0);
+    const rev=paid.reduce((s,v)=>s+v.total,0)+parcialRecebido(pend);
+    const cst=paid.reduce((s,v)=>s+tcSale(v),0)+parcialCusto(pend);
     const isR=e=>(e.cat||'').toLowerCase().includes('reposi');
     const expTotal=DB.expenses.filter(e=>!isR(e)).reduce((s,e)=>s+e.value,0);
     const reposT=DB.expenses.filter(e=>isR(e)).reduce((s,e)=>s+e.value,0);
@@ -1119,8 +1120,8 @@ function showMetricDetail(type){
 }function renderHome(){
   const pf=periodFilter(DB.sales,DB.expenses);
   const paid=pf.sales.filter(s=>!s.pending),pend=pf.sales.filter(s=>s.pending);
-  const rev=paid.reduce((s,v)=>s+v.total,0),pendRev=pend.reduce((s,v)=>s+v.total,0);
-  const cst=paid.reduce((s,v)=>s+tcSale(v),0);
+  const rev=paid.reduce((s,v)=>s+v.total,0)+parcialRecebido(pend),pendRev=pend.reduce((s,v)=>s+v.total,0)-parcialRecebido(pend);
+  const cst=paid.reduce((s,v)=>s+tcSale(v),0)+parcialCusto(pend);
   const isRepos=e=>(e.cat||'').toLowerCase().includes('reposi');
   const despOp=pf.expenses.filter(e=>!isRepos(e)),despRepos=pf.expenses.filter(e=>isRepos(e));
   const expTotal=despOp.reduce((s,e)=>s+e.value,0),reposTotal=despRepos.reduce((s,e)=>s+e.value,0);
@@ -1223,6 +1224,33 @@ function ajustarPatricia(){
   if(i<0)return false;
   DB.sales[i].items.forEach(it=>{DB.stock[it.pid]=(DB.stock[it.pid]||0)+(it.qty||1);});
   DB.sales.splice(i,1);
+  DB.meta.appliedOrders.push(id);
+  recalcClientTotals(true);
+  return true;
+}
+function parcialRecebido(pend){return pend.reduce((s,v)=>s+Math.min(getParcial(v.id),v.total),0);}
+function parcialCusto(pend){return pend.reduce((s,v)=>s+(v.total>0?tcSale(v)*Math.min(getParcial(v.id)/v.total,1):0),0);}
+// Correção: baixa não mexe nas vendas. Devolve o valor original, registra o pago como parcial e tira os lançamentos avulsos
+function corrigirBaixas(){
+  const id='baixas_sem_mexer_nas_vendas_20261213';
+  if(DB.meta.appliedOrders.includes(id)||!DB.meta.appliedOrders.includes('planilha_devedores_20261213'))return false;
+  const marca='Ajuste pela planilha';
+  const dia=s=>String(s.date).slice(0,10);
+  const avulsos=DB.sales.filter(s=>s.obs===marca);
+  // [cliente, data, valor que o ajuste deixou (pago), valor original, cliente do lançamento avulso do saldo]
+  [['Dona Natalia','2026-06-18',179.70,359.40,'Janaina (dona natalia)'],['Daiana','2026-07-28',30.00,59.90],
+   ['Leila','2026-08-15',20.20,70.00],['Eloir','2026-08-25',9.80,59.90],['Dona Natalia','2026-08-27',60.00,70.00],
+   ['Daia','2026-09-05',14.50,59.90],['Vera (ary)','2026-09-27',10.30,59.90]].forEach(([c,d,pago,total,cSaldo])=>{
+    const v=DB.sales.find(s=>s.obs!==marca&&s.client===c&&dia(s)===d&&!s.pending&&Math.abs(s.total-pago)<0.01);
+    const saldo=avulsos.find(a=>a.client===(cSaldo||c)&&dia(a)===d&&Math.abs(a.total-(total-pago))<0.01);
+    if(!v||!saldo)return;
+    v.total=total;
+    if(v.items&&v.items.length===1){v.items[0].total=total;v.items[0].price=total/(v.items[0].qty||1);}
+    if(saldo.pending){v.pending=true;v.pay='A receber';DB.meta.partialPayments.push({saleId:v.id,amount:pago,date:new Date().toISOString(),obs:'Baixa pela planilha'});}
+    DB.sales.splice(DB.sales.indexOf(saldo),1);
+  });
+  // Lançamentos que não vinham de venda existente; se algum foi marcado como pago à mão, fica
+  DB.sales=DB.sales.filter(s=>s.obs!==marca||(!s.pending&&!(s.client==='Fabio'&&Math.abs(s.total-149.70)<0.01)));
   DB.meta.appliedOrders.push(id);
   recalcClientTotals(true);
   return true;
@@ -2727,8 +2755,8 @@ function openClaudeModal(){
   const binLine=`\n🔗 Google Sheets: ${GS_URL}`;
   const now=new Date();
   const paid=DB.sales.filter(s=>!s.pending),pend=DB.sales.filter(s=>s.pending);
-  const rev=paid.reduce((s,v)=>s+v.total,0),pendRev=pend.reduce((s,v)=>s+v.total,0);
-  const cst=paid.reduce((s,v)=>s+tcSale(v),0);
+  const rev=paid.reduce((s,v)=>s+v.total,0)+parcialRecebido(pend),pendRev=pend.reduce((s,v)=>s+v.total,0)-parcialRecebido(pend);
+  const cst=paid.reduce((s,v)=>s+tcSale(v),0)+parcialCusto(pend);
   const isRepos=e=>(e.cat||'').toLowerCase().includes('reposi');
   const despOp=DB.expenses.filter(e=>!isRepos(e)),despRepos=DB.expenses.filter(e=>isRepos(e));
   const expTotal=despOp.reduce((s,e)=>s+e.value,0),reposTotal=despRepos.reduce((s,e)=>s+e.value,0);
