@@ -638,7 +638,7 @@ const ORIG=[
   {id:22,n:"Brooklyn Oversize Azul",c:"Azul",s:"G",p:64.90,cost:24.99,supplier:'original',col:'urbana'},
   {id:372,n:"Tshirt Bolsinho Woody Buzz",c:"Bege",s:"P",p:59.90,cost:26.98,supplier:'original',col:'personagens'},
 ];
-const NF=3.49,LF=1.67,TF=5.78,LF2=2.03,TF2=4.02,NF2=30.29/16,GF=25.45/14,LF3=21.80/17;
+const NF=3.49,LF=1.67,TF=5.78,LF2=2.03,TF2=4.02,NF2=30.29/16,GF=25.45/14,LF3=21.80/17,TF3=68.87/19;
 const NOSSA=[
   {id:101,n:"Tshirt Digno (DTF)",c:"Preto",s:"U",p:49.90,cost:18.00,freight:NF,supplier:'nossa',col:'religiosa'},
   {id:102,n:"Tshirt Tudo Vem No Tempo Certo",c:"Lilás",s:"U",p:49.90,cost:18.00,freight:NF,supplier:'nossa',col:'religiosa'},
@@ -843,6 +843,26 @@ const TATA=[
   {id:438,n:"Tshirt Mario Bros",c:"Verde Bandeira",s:"M",p:59.90,cost:16.19,freight:TF2,supplier:'tata',col:'personagens'},
   {id:439,n:"Tshirt Docinho",c:"Verde",s:"GG",p:59.90,cost:16.19,freight:TF2,supplier:'tata',col:'personagens'},
   {id:440,n:"Tshirt Borboletas",c:"Verde Água",s:"GG",p:59.90,cost:16.19,freight:TF2,supplier:'tata',col:'natureza'},
+  // Pedido #7427570: 19 peças R$316,61 + frete R$68,87 = R$385,48 (Lisa Marrom G não veio, Tata desconta R$16,19; TF3 = frete rateado)
+  {id:488,n:"Tshirt Glitter Amor",c:"Vermelho",s:"GG",p:59.90,cost:16.19,freight:TF3,supplier:'tata',col:'basica'},
+  {id:489,n:"Tshirt Escolhida",c:"Vermelho",s:"GG",p:59.90,cost:16.19,freight:TF3,supplier:'tata',col:'religiosa'},
+  {id:490,n:"Tshirt Glitter Paz",c:"Branco",s:"M",p:59.90,cost:16.19,freight:TF3,supplier:'tata',col:'basica'},
+  {id:491,n:"Tshirt Glitter Paz",c:"Branco",s:"G",p:59.90,cost:16.19,freight:TF3,supplier:'tata',col:'basica'},
+  {id:492,n:"Tshirt Glitter Jesus",c:"Vermelho",s:"G",p:59.90,cost:16.19,freight:TF3,supplier:'tata',col:'religiosa'},
+  {id:493,n:"Tshirt Bordada Luz Que Me Guia",c:"Vermelho",s:"G",p:59.90,cost:17.99,freight:TF3,supplier:'tata',col:'religiosa'},
+  {id:494,n:"Tshirt Bordada Cesta de Flor",c:"Roxo",s:"G",p:59.90,cost:17.99,freight:TF3,supplier:'tata',col:'natureza'},
+  {id:495,n:"Tshirt Bordada Bicicleta",c:"Amarelo",s:"G",p:59.90,cost:17.99,freight:TF3,supplier:'tata',col:'urbana'},
+  {id:496,n:"Tshirt Bordada Mais Amor Coração",c:"Rosa Pink",s:"G",p:59.90,cost:17.99,freight:TF3,supplier:'tata',col:'basica'},
+  {id:497,n:"Tshirt Forte e Corajosa",c:"Caramelo",s:"GG",p:59.90,cost:16.19,freight:TF3,supplier:'tata',col:'religiosa'},
+  {id:499,n:"Tshirt Bordada Amore",c:"Marsala",s:"GG",p:59.90,cost:17.99,freight:TF3,supplier:'tata',col:'basica'},
+  {id:500,n:"Tshirt Listrada Urso NYC",c:"Azul Marinho",s:"GG",p:59.90,cost:16.19,freight:TF3,supplier:'tata',col:'personagens'},
+  {id:501,n:"Tshirt Listrada Urso Raquete",c:"Marrom",s:"GG",p:59.90,cost:16.19,freight:TF3,supplier:'tata',col:'personagens'},
+  {id:502,n:"Tshirt Listrada Urso",c:"Azul Bebê",s:"P",p:59.90,cost:16.19,freight:TF3,supplier:'tata',col:'personagens'},
+  {id:503,n:"Tshirt Listrada Urso de Óculos",c:"Terra Cota",s:"GG",p:59.90,cost:16.19,freight:TF3,supplier:'tata',col:'personagens'},
+  {id:504,n:"Tshirt Nossa Senhora Terço",c:"Terra Cota",s:"GG",p:59.90,cost:16.19,freight:TF3,supplier:'tata',col:'religiosa'},
+  {id:505,n:"Tshirt Jesus Vive",c:"Cinza Chumbo",s:"GG",p:59.90,cost:16.19,freight:TF3,supplier:'tata',col:'religiosa'},
+  {id:506,n:"Tshirt Leão de Judá",c:"Preto",s:"M",p:59.90,cost:16.19,freight:TF3,supplier:'tata',col:'religiosa'},
+  {id:507,n:"Tshirt Além do Que Se Vê",c:"Amarelo",s:"M",p:59.90,cost:16.19,freight:TF3,supplier:'tata',col:'religiosa'},
 ];
 const GOTA=[
   // Pedido #3535 Gota de Ouro Modas (07/10/2026): 14 peças R$218,70 + frete R$25,45 = R$244,15 (GF = frete rateado)
@@ -1168,6 +1188,8 @@ function applyPendingOrders(){
      items:[]},
     // 2 Nossa Senhora (M e G) adicionadas ao mesmo pedido; frete não mudou
     {id:'lamell_20261008_add2',date:'2026-10-09',desc:'Pedido T261040275 La Mell — +2 peças (Nossa Senhora M e G)',value:47.96,
+     items:[]},
+    {id:'tata_7427570',date:'2026-12-13',desc:'Pedido #7427570 Tata Closet — 19 peças',value:385.48,
      items:[]}
   ];
   const NEW_CLIENTS=[
