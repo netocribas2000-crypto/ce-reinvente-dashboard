@@ -992,6 +992,7 @@ async function loadData(){initTheme();
   recalcClientTotals(true);
   applyPendingOrders();
   ajustarDevedoresPlanilha();
+  ajustarPatricia();
   await saveData();
   renderHome();
 }
@@ -1210,6 +1211,18 @@ function ajustarDevedoresPlanilha(){
       else{dividir(s,r2(saldo-pagar),c);pagar=0;}
     });
   });
+  DB.meta.appliedOrders.push(id);
+  recalcClientTotals(true);
+  return true;
+}
+// Ajuste único: Patricia Alves ficou com uma camiseta só; sai a venda do 101 Dálmatas e a peça volta ao estoque
+function ajustarPatricia(){
+  const id='patricia_uma_peca_20261213';
+  if(DB.meta.appliedOrders.includes(id))return false;
+  const i=DB.sales.findIndex(s=>s.client==='Patricia Alves'&&s.pending&&Math.abs(s.total-59.90)<0.01&&(s.items||[]).some(it=>/101 D.lmatas/.test(getP(it.pid)?.n||'')));
+  if(i<0)return false;
+  DB.sales[i].items.forEach(it=>{DB.stock[it.pid]=(DB.stock[it.pid]||0)+(it.qty||1);});
+  DB.sales.splice(i,1);
   DB.meta.appliedOrders.push(id);
   recalcClientTotals(true);
   return true;
