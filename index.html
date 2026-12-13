@@ -994,6 +994,7 @@ async function loadData(){initTheme();
   ajustarDevedoresPlanilha();
   ajustarPatricia();
   corrigirBaixas();
+  lancarIrene();
   await saveData();
   renderHome();
 }
@@ -1251,6 +1252,22 @@ function corrigirBaixas(){
   });
   // Lançamentos que não vinham de venda existente; se algum foi marcado como pago à mão, fica
   DB.sales=DB.sales.filter(s=>s.obs!==marca||(!s.pending&&!(s.client==='Fabio'&&Math.abs(s.total-149.70)<0.01)));
+  DB.meta.appliedOrders.push(id);
+  recalcClientTotals(true);
+  return true;
+}
+// Irene pegou 6 camisetas; faltavam o Leão de Judá (506) e o Glitter Jesus G (492)
+function lancarIrene(){
+  const id='irene_leao_jesus_20261213';
+  // Só na base que já tem as outras 4 vendas dela
+  if(DB.meta.appliedOrders.includes(id)||!DB.sales.some(s=>s.client==='Irene'))return false;
+  const base=DB.sales.find(s=>s.client==='Irene');
+  [506,492].forEach((pid,n)=>{
+    if(DB.sales.some(s=>s.client==='Irene'&&(s.items||[]).some(i=>i.pid===pid)))return;
+    DB.sales.push({id:Date.now()+n+Math.random(),date:'2026-12-11T12:00:00',client:'Irene',clientId:base.clientId||null,discount:0,obs:'',pay:'A receber',pending:true,total:49.90,
+      items:[{pid,qty:1,price:49.90,total:49.90,costUnit:DB.costs[pid]||0,freightUnit:DB.freights[pid]||0}]});
+    DB.stock[pid]=Math.max((DB.stock[pid]||0)-1,0);
+  });
   DB.meta.appliedOrders.push(id);
   recalcClientTotals(true);
   return true;
