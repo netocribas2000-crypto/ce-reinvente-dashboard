@@ -1011,6 +1011,7 @@ async function loadData(){initTheme();
   corrigirBaixas();
   lancarIrene();
   lancarAvulsosPlanilha();
+  criarClientesCompradores();
   await saveData();
   renderHome();
 }
@@ -1307,6 +1308,30 @@ function lancarAvulsosPlanilha(){
   DB.meta.appliedOrders.push(id);
   recalcClientTotals(true);
   return true;
+}
+// Cadastra no CRM quem comprou e não tinha cadastro (18/12/2026); fica de fora a dona (Renilda) e brinde sem valor
+function criarClientesCompradores(){
+  const id='crm_compradores_20261218';
+  if(DB.meta.appliedOrders.includes(id)||DB.sales.length<198)return false;
+  linkOrphanedSales();
+  const grupos={};
+  DB.sales.forEach(v=>{
+    if(v.clientId||!v.client||v.client==='—'||!(v.total>0))return;
+    const k=chave(v.client);
+    if(!k||k==='renildaribas')return;
+    (grupos[k]=grupos[k]||[]).push(v);
+  });
+  let n=0;
+  Object.values(grupos).forEach((vs,i)=>{
+    const cont={};vs.forEach(v=>cont[v.client]=(cont[v.client]||0)+1);
+    const nome=Object.entries(cont).sort((a,b)=>b[1]-a[1]||(a[0].includes('?')?1:-1))[0][0];
+    const c={id:Date.now()+i,name:nome,phone:'',city:'',stage:'Cliente ativo',notes:'Cadastrado pelas vendas',tags:[],birthday:'',totalSpent:0,purchases:0,lastPurchase:null};
+    DB.clients.push(c);vs.forEach(v=>{v.clientId=c.id;});n++;
+  });
+  DB.meta.appliedOrders.push(id);
+  linkOrphanedSales();
+  recalcClientTotals(true);
+  return n;
 }
 function applyPendingOrders(){
   if(!DB.meta)DB.meta={};
