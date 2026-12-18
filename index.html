@@ -2027,7 +2027,11 @@ function intelDRE(el){
     const lucroBruto=receita-cmv;
     const lucroOp=lucroBruto-totalDesp;
     const fluxo=receita-totalDesp-totalRepos;
-    return{receitaBruta,descontos,receita,cmv,lucroBruto,totalDesp,lucroOp,totalRepos,fluxo,sales:sales.length,parciais:parciais.length,despesas,reposicao};
+    // Vendas do mês ainda não recebidas (só informativo, não entra no resultado acima)
+    const abertas=DB.sales.filter(s=>{const d=new Date(s.date);return s.pending&&d.getFullYear()===y&&d.getMonth()===m;});
+    const abertoValor=abertas.reduce((a,v)=>a+Math.max(v.total-getParcial(v.id),0),0);
+    const abertoCusto=abertas.reduce((a,v)=>a+(v.total>0?costOf(v)*(1-Math.min(getParcial(v.id)/v.total,1)):0),0);
+    return{abertas:abertas.length,abertoValor,abertoCusto,receitaBruta,descontos,receita,cmv,lucroBruto,totalDesp,lucroOp,totalRepos,fluxo,sales:sales.length,parciais:parciais.length,despesas,reposicao};
   }
   const cur=calcMonth(_dreYear,_dreMonth);
   const prevM=_dreMonth===0?11:_dreMonth-1,prevY=_dreMonth===0?_dreYear-1:_dreYear;
@@ -2071,6 +2075,15 @@ function intelDRE(el){
           </div>`).join('')}
       </div>
     </div>
+
+    ${cur.abertas>0?`<div class="intel-section" style="border-color:var(--amber)40">
+      <div class="intel-section-title" style="color:var(--amber)">⏳ Vendas do mês em aberto <span style="font-weight:400;font-size:11px">(ainda não entram no resultado acima)</span></div>
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <span style="font-size:13px;color:var(--text2)">${cur.abertas} venda${cur.abertas>1?'s':''} a receber</span>
+        <span style="font-size:1.1rem;font-weight:700;color:var(--amber);font-family:var(--mono)">${fmt(cur.abertoValor)}</span>
+      </div>
+      <div style="font-size:11px;color:var(--text3);margin-top:6px">Custo dessas peças ${fmt(cur.abertoCusto)} → se todas forem pagas, lucro bruto de <b style="color:var(--green)">${fmt(cur.abertoValor-cur.abertoCusto)}</b> a mais neste mês</div>
+    </div>`:''}
 
     <!-- Reinvestimento em estoque -->
     ${cur.totalRepos>0?`<div class="intel-section" style="border-color:var(--blue)40">
